@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.21.0 — Inbox transition history and inbox change tools (S8N-13336)
+
+- New read tool `messaging_inbox_transition_list`: 1:1 customer inbox transition history from the new `InboxTransition` record — when, from which inbox to which (未指派／已指派／完成／聊天機器人／垃圾匣), and who or what did it (`actor`: member via Console／InsightArk／Copilot, 自動旅程, 主題聊天機器人, Super Agent, 智能調度, ORRA, member removal, system). Customer mode (`customerId`, oldest first) or organization mode (`atFrom`/`atTo`, at most 92 days, filters, `distinctCustomers`, keyset `cursor`). Pre-release history appears as `source: "migrated"` once the server migration has run. LINE group conversations are not included.
+- New read tool `org_member_list`: current members with `fields` (email only on request) and `userIds` lookup with `notFoundUserIds` for former members.
+- New write tool `messaging_customer_inbox_update`: move one 1:1 customer to another inbox; returns authoritative `result` and `rerouted` (`offline_delegate`, `assignee_not_member`, `other`). The assignment email names 聊天機器人 as the assigner.
+- `insightark-conversations` routes "who moved / assigned this customer" and "customers assigned in a period" questions to the history tool and resolves member ids with `org_member_list`; `insightark-messaging` adds the confirm-first inbox change workflow; `write-lifecycle` lists the new write tool.
+- Release ordering: the matching InsightArk MCP server change (number8-next) must be deployed first (server first); until then the three tools are absent and the skills have nothing to route to.
+
 ## 2.20.0 — Custom 群發訊息 name on `broadcast_create` (S8N-13239)
 
 - `broadcast_create` accepts an optional `name`: the 群發訊息 name shown in the Console list. Leading and trailing whitespace is removed; a blank, whitespace-only, over-long or non-string `name` is rejected before any credit is used. Calls without `name` keep working.

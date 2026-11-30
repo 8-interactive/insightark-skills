@@ -1,7 +1,7 @@
 ---
 name: insightark-messaging
-description: Author and operate outbound customer messaging through InsightArk MCP — session validation, org scoping, media upload, preview, and send.
-when_to_use: When a user wants to compose, preview, or send an outbound message to a customer. For inbox browsing use insightark-conversations; for message search or analysis use insightark-investigator.
+description: Author and operate outbound customer messaging through InsightArk MCP — session validation, org scoping, media upload, preview, send, and moving a 1:1 customer to another inbox.
+when_to_use: When a user wants to compose, preview, or send an outbound message to a customer, or move a customer to 未指派／已指派／完成／聊天機器人／垃圾匣. For inbox browsing and transition history use insightark-conversations; for message search or analysis use insightark-investigator.
 allowed-mcp: true
 ---
 
@@ -18,6 +18,8 @@ This skill uses the InsightArk MCP server. Authentication is managed by your hos
 - `messaging_message_preview` — **outbound** message-batch preview URL before send／broadcast; **not** for reading existing inbox messages
 - `media_upload_url` — upload local media for message payloads
 - `messaging_customer_send_message` — send outbound messages to a customer
+- `messaging_customer_inbox_update` — move one 1:1 customer to 垃圾匣 (`spam`), 未指派 (`unassigned`), 已指派 (`private`, with `assigneeUserId`), 完成 (`done`) or 聊天機器人 (`bot`) (write — confirm first)
+- `org_member_list` — find the member `userId` for an assignment
 
 ## Workflow
 
@@ -26,6 +28,14 @@ This skill uses the InsightArk MCP server. Authentication is managed by your hos
 3. For inbox browsing, hand off to `insightark-conversations`; for message search, sender class filters, ads inbound / 廣告來源, or analysis, hand off to `insightark-investigator`. Continue while `page.hasMore` is true: if `truncated === true` and `keptCount < returnedCount`, use `skip = page.skip + keptCount`; otherwise `skip = page.skip + page.limit`.
 4. Build the outbound payload; optionally use `media_upload_url`. Follow the universal **Rich Preview Gate** (`skills/insightark-universal-workflow/references/rich-preview-gate.md`): preview-required (non-`text/plain` or quick replies) → `messaging_message_preview` → approval → `messaging_customer_send_message`; text-only without quick replies → confirmation only (no preview); skip preview only when the user explicitly asks.
 5. Return the MCP response as-is.
+
+## Change a customer's inbox (write — confirm first)
+
+1. Resolve the customer (`customerId`) and, for 已指派, the member with `org_member_list` (do not guess a userId).
+2. Confirm with the user in Console labels, e.g. 「把客戶 A 指派給成員 B（已指派）？」 Only after explicit confirmation call `messaging_customer_inbox_update`.
+3. Report `result` and `rerouted`, which are authoritative: `offline_delegate` = the member is offline and the conversation went to their 代理人; `assignee_not_member` = the id is not a member, so the customer is now 未指派; `other` = the organization's rules produced a different inbox. Never claim the requested inbox if `result` differs.
+4. Tell the user the assignment notification email shows 聊天機器人 as the assigner; the transition history records the calling admin.
+5. LINE group conversations are not supported by this tool.
 
 ## Rich / template authoring (load on demand)
 
@@ -39,6 +49,7 @@ When building `application/x-template` or other rich LINE payloads, load `refere
 ## Guardrails
 
 - Treat send as a write operation; confirm inferred customer id or content before dispatch.
+- Treat `messaging_customer_inbox_update` as a write: confirm the customer, target inbox and assignee first, and do not retry automatically after `error/inbox-update-failed` (re-check the customer first).
 - If authentication is missing, expired, revoked, or the host reports `401` / `403` / authentication-required, hand off to `insightark-session` for host OAuth recovery before retrying. Do not treat network/timeout/`5xx` failures as OAuth problems.
 - Never call `messaging_message_preview` to read existing conversation history.
 
