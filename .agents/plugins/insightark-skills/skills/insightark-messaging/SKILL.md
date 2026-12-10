@@ -18,7 +18,7 @@ This skill uses the InsightArk MCP server. Authentication is managed by your hos
 - `messaging_message_preview` — **outbound** message-batch preview URL before send／broadcast; **not** for reading existing inbox messages
 - `media_upload_url` — upload local media for message payloads
 - `messaging_customer_send_message` — send outbound messages to a customer
-- `messaging_customer_inbox_update` — move one 1:1 customer to 垃圾匣 (`spam`), 未指派 (`unassigned`), 已指派 (`private`, with `assigneeUserId`), 完成 (`done`) or 聊天機器人 (`bot`) (write — confirm first)
+- `messaging_customer_inbox_update` — move one 1:1 customer to 垃圾匣 (`spam`), 未指派 (`unassigned`), 已指派 (`private`, with `assigneeUserId`), 完成 (`done`) or 聊天機器人 (`bot`) (write — confirm first). The inbox move history (`messaging_inbox_transition_list`, via `insightark-conversations`) is kept for 92 days; older moves are deleted automatically.
 - `org_member_list` — find the member `userId` for an assignment
 
 ## Workflow

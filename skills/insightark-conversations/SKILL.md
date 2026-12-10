@@ -17,7 +17,7 @@ This skill uses the InsightArk MCP server. Authentication is managed by your hos
 
 - `messaging_conversation_list` — list conversations ordered by latest Customer activity (`lastMessageAt`)
 - `messaging_conversation_get` — open one conversation summary (requires `orgId`, `conversationId`)
-- `messaging_inbox_transition_list` — 1:1 inbox transition history: when, from which inbox to which inbox, and who or what moved the customer (member, 自動旅程, 機器人, AI, system)
+- `messaging_inbox_transition_list` — 1:1 inbox transition history: when, from which inbox to which inbox, and who or what moved the customer (member, 自動旅程, 機器人, AI, system). History is kept for 92 days (older records are deleted automatically); history from before the feature release covers only the 1 month before the release. For an older period, say the records are no longer available instead of reporting "no transitions".
 - `org_member_list` — resolve member ids (from transition history) to names; email only when the user asks for it
 
 ## Tool usage scenarios
