@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.21.1 — Fix `insightark-investigator` frontmatter YAML
+
+- `insightark-investigator`: quote the `when_to_use` value. The unquoted `(客服數據: 案件統計, …)` added in 2.18.0 made strict YAML parsers (e.g. deepagents `yaml`) reject the frontmatter with `Nested mappings are not allowed in compact mappings`, so hosts using a strict parser skipped the skill. Wording is unchanged. (Same fix as 2.20.1 on the main line.)
+
 ## 2.21.0 — Inbox transition history and inbox change tools (S8N-13336)
 
 - New read tool `messaging_inbox_transition_list`: 1:1 customer inbox transition history from the new `InboxTransition` record — when, from which inbox to which (未指派／已指派／完成／聊天機器人／垃圾匣), and who or what did it (`actor`: member via Console／InsightArk／Copilot, 自動旅程, 主題聊天機器人, Super Agent, 智能調度, ORRA, member removal, system). Customer mode (`customerId`, oldest first) or organization mode (`atFrom`/`atTo`, at most 92 days, filters, `distinctCustomers`, keyset `cursor`). Pre-release history appears as `source: "migrated"` once the server migration has run. LINE group conversations are not included.

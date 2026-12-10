@@ -1,7 +1,7 @@
 ---
 name: insightark-investigator
 description: Investigate conversations, messages, and customer-service data (客服數據) through InsightArk MCP using read-only tools.
-when_to_use: When a user asks a natural language investigation question that may require session validation, organization scoping, conversation discovery, conversation inspection, message search, compiling an FAQ / 常見問題 from customer conversations, or customer-service case numbers (客服數據: 案件統計, 服務成效, 成員績效, 案件趨勢, 時段分布).
+when_to_use: "When a user asks a natural language investigation question that may require session validation, organization scoping, conversation discovery, conversation inspection, message search, compiling an FAQ / 常見問題 from customer conversations, or customer-service case numbers (客服數據: 案件統計, 服務成效, 成員績效, 案件趨勢, 時段分布)."
 allowed-mcp: true
 ---
 
