@@ -35,7 +35,10 @@ This skill uses the InsightArk MCP server. Authentication is managed by your hos
 2. Confirm with the user in Console labels, e.g. 「把客戶 A 指派給成員 B（已指派）？」 Only after explicit confirmation call `messaging_customer_inbox_update`.
 3. Report `result` and `rerouted`, which are authoritative: `offline_delegate` = the member is offline and the conversation went to their 代理人; `assignee_not_member` = the id is not a member, so the customer is now 未指派; `other` = the organization's rules produced a different inbox. Never claim the requested inbox if `result` differs.
 4. Tell the user the assignment notification email shows 聊天機器人 as the assigner; the transition history records the calling admin.
-5. LINE group conversations are not supported by this tool.
+5. Moving to 聊天機器人 (`bot`): the result carries `botFallbackScheduled`.
+   - `botFallbackScheduled: true`: tell the user the customer automatically returns to 未指派 after 5 minutes unless a member has taken or completed the conversation (the return is recorded as 系統).
+   - `botFallbackScheduled: false`: no return was armed. Do not promise the 5-minute return; tell the user the conversation stays in 聊天機器人 until someone moves it.
+6. LINE group conversations are not supported by this tool.
 
 ## Rich / template authoring (load on demand)
 
