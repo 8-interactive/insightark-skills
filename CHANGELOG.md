@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.22.0 — Copy, translate and update existing 自動旅程 (S8N-13455)
+
+- `ma_procedure_get` accepts `includeContent: true` and then also returns `content` (the full journey in the `ma_procedure_create` payload shape) and `capabilities` (whether create, duplicate and update accept it, with reasons). Without it the response is unchanged.
+- New write tool `ma_procedure_duplicate`: copy a journey on the server into a new draft. Default name is the source name followed by 「 - 1」; default schedule starts in 7 days and ends in 21 days in the organization timezone.
+- New write tool `ma_procedure_update`: edit a journey in place with `nodePatches`, or `nodes` together with `edges`, and / or settings. `expectedUpdatedAt` prevents overwriting someone else's change. Published journeys change immediately; after the start only the 付費訊息上限 and the message tag can change.
+- `insightark-ma-automation`: new `references/existing-journeys.md` with the route table (read → create, or copy → update), the confirmation and conflict rules, and the customer wording for journeys that cannot be handled. A journey based on existing `content` goes to `ma_procedure_create` without `ma_procedure_validate`; catalog and blank-canvas journeys still validate first.
+- `insightark-ma-automation`: new 客戶屬性 branch recipe (`customer_condition` with a tag `triggerCondition`).
+- `write-lifecycle` lists both write tools.
+- Release ordering: the matching InsightArk MCP server change (number8-next) must be deployed first. An older server rejects `includeContent` and does not list the two new tools.
+
 ## 2.21.1 — Fix `insightark-investigator` frontmatter YAML
 
 - `insightark-investigator`: quote the `when_to_use` value. The unquoted `(客服數據: 案件統計, …)` added in 2.18.0 made strict YAML parsers (e.g. deepagents `yaml`) reject the frontmatter with `Nested mappings are not allowed in compact mappings`, so hosts using a strict parser skipped the skill. Wording is unchanged. (Same fix as 2.20.1 on the main line.)
@@ -12,6 +22,10 @@
 - `insightark-conversations` routes "who moved / assigned this customer" and "customers assigned in a period" questions to the history tool and resolves member ids with `org_member_list`; `insightark-messaging` adds the confirm-first inbox change workflow, including the bot fallback and the `botFallbackScheduled: false` wording; `write-lifecycle` lists the new write tool.
 - Retention: inbox transition history is kept for 92 days (older records are deleted automatically and cannot be queried); history from before the feature release covers only the 1 month before the release. `insightark-conversations` and `insightark-messaging` state this.
 - Release ordering: the matching InsightArk MCP server change (number8-next) must be deployed first (server first); until then the three tools are absent and the skills have nothing to route to.
+
+## 2.20.1 — Fix `insightark-investigator` frontmatter YAML
+
+- `insightark-investigator`: quote the `when_to_use` value. The unquoted `(客服數據: 案件統計, …)` added in 2.18.0 made strict YAML parsers (e.g. deepagents `yaml`) reject the frontmatter with `Nested mappings are not allowed in compact mappings`, so hosts using a strict parser skipped the skill. Wording is unchanged.
 
 ## 2.20.0 — Custom 群發訊息 name on `broadcast_create` (S8N-13239)
 

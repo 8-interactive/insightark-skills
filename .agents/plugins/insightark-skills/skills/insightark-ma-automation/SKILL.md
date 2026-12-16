@@ -1,7 +1,7 @@
 ---
 name: insightark-ma-automation
-description: Create draft Marketing Automation procedures, then publish, pause, inspect status, and manually trigger via InsightArk MCP (developer session, org owner/admin). Always validate payload before create. Do not preset or guess any customer business field; ask until all required inputs are explicit. Canonical graph/message shapes follow marketing-automation-front-end (submodule), not ad-hoc JSON. Create alone does not publish.
-when_to_use: When a user needs to manage MA journeys or enqueue a manual API trigger for a customer via InsightArk MCP.
+description: Create draft Marketing Automation procedures, copy or update existing ones, then publish, pause, inspect status, and manually trigger via InsightArk MCP (developer session, org owner/admin). Validate the payload before create, except when it is content read from an existing journey, which goes directly to create. Do not preset or guess any customer business field; ask until all required inputs are explicit. Canonical graph/message shapes follow marketing-automation-front-end (submodule), not ad-hoc JSON. Create alone does not publish.
+when_to_use: When a user needs to manage MA journeys (including copying, translating or changing an existing one) or enqueue a manual API trigger for a customer via InsightArk MCP.
 allowed-mcp: true
 ---
 
@@ -18,9 +18,11 @@ This skill uses the InsightArk MCP server. Authentication is managed by your hos
 - `ma_template_list` — list agent-ready MA templates for an organization (requires `orgId`; optional `intent`, `platform`, `includeUnavailable`)
 - `ma_template_get` — retrieve one available agent-ready template metadata + skeleton (requires `orgId`, `templateId`); **runtime source of truth** for catalog-backed creation
 - `ma_procedure_list` — list marketing automation procedures (requires `orgId`; optional `name`, `skip`, `limit`)
-- `ma_procedure_get` — get procedure **status summary** only (requires `orgId`, `procedureId`); does **not** return `editor.nodes` / `editor.edges`
+- `ma_procedure_get` — get procedure status summary (requires `orgId`, `procedureId`). With `includeContent: true` it also returns `content` (the full journey in the `ma_procedure_create` payload shape) and `capabilities` (whether create, duplicate and update accept it, and why not)
 - `ma_procedure_validate` — validate a journey definition without persisting (requires `orgId`, `payload`)
 - `ma_procedure_create` — create a **draft** procedure (requires `orgId`, `payload`); does **not** publish
+- `ma_procedure_duplicate` — copy an existing procedure on the server into a new **draft** (requires `orgId`, `procedureId`; optional `name`, `startTime`, `endTime`)
+- `ma_procedure_update` — update an existing procedure (requires `orgId`, `procedureId`, `expectedUpdatedAt`, and at least one change). A published procedure changes **immediately**; after the start only `limits.message` and `fbTag` can change
 - `ma_procedure_publish` — **publish** a draft (leaves editing; requires `orgId`, `procedureId`). May become `progress`, `scheduled`, or `pausing`. Does **not** wait for `startTime`.
 - `ma_procedure_pause` — pause or resume a procedure (requires `orgId`, `procedureId`; optional `action`: `pause` | `resume`)
 - `ma_procedure_trigger` — manually trigger a procedure for a customer (requires `orgId`, `procedureId`, `customerId`)
@@ -37,7 +39,15 @@ Status after create/publish is **derived** from `enabled`, `pausing`, `editing`,
 | Schedule window | wall clock | After publish, when now ≥ `startTime` (and before `endTime`, not paused/disabled), status is `progress` — **no second publish** |
 | Pause / resume | `ma_procedure_pause` | Only tool that toggles pause |
 
-There is currently **no** MCP tool to fetch a full existing Studio graph, update an existing procedure, or clone one from an already-created journey. Catalog-backed authoring uses `ma_template_list` → `ma_template_get`. Packaged files under `references/fixtures/` are documentation / golden / drift copies only — **do not** clone catalog fixtures as the runtime source of truth (blank-canvas recipes below may use packaged skeletons as structural references).
+### Existing journeys (copy, translate, update)
+
+When the customer refers to a journey that already exists, follow [`references/existing-journeys.md`](references/existing-journeys.md): read it with `ma_procedure_get` and `includeContent: true`, act on `capabilities`, confirm, then create, copy or update. That file also holds the customer wording for journeys that cannot be handled.
+
+**Existing-journey exception:** a payload based on `content` read from an existing journey is neither catalog-backed nor blank-canvas. Skip template discovery and do **not** call `ma_procedure_validate` before `ma_procedure_create`; create runs the same checks and stores nothing when they fail. Approval before create and again before publish still applies. Such `content` is a Studio export: edit it instead of starting from a fixture, and keep its `templateType`, `fbTag`, node ids, `messages[].template` and button ids.
+
+### Catalog source of truth
+
+Catalog-backed authoring uses `ma_template_list` → `ma_template_get`. Packaged files under `references/fixtures/` are documentation / golden / drift copies only — **do not** clone catalog fixtures as the runtime source of truth (blank-canvas recipes below may use packaged skeletons as structural references).
 
 ### Catalog template discovery (required for catalog-backed creation)
 
@@ -70,7 +80,7 @@ Customers usually refer to **`name`**, not **`procedureId`**. For query status /
 
 - **Before the customer states each item explicitly**, do not fill, guess, or substitute "usual defaults" for any **business- or behavior-related** field (e.g. do not silent-pick invented schedule bounds, `limits`, platform, trigger rules, message copy, `fbTag`, `oos`).
 - **Procedure root `templateType`:** wiring only. Catalog-backed journeys keep the concrete value from `ma_template_get` (materialized from catalog `defaultRootTemplateType`) and SHOULD send `authoringSource: "catalog"` (or omit the marker while keeping the concrete type). Blank-canvas journeys MUST set `authoringSource: "blank-canvas"` when omitting root `templateType` (server applies `all`). **Do not** ask the customer to choose this field in normal flows; disclose it only if they request API/schema detail. Separate from **message node** `messages[].templateType` (e.g. `card`, `imagemap`).
-- **Ask and complete the checklist first**, then assemble JSON, then apply the Rich Preview Gate for any rich/quick-reply steps, then `ma_procedure_validate`, then `ma_procedure_create`. If anything is missing, stay in Q&A: list **what is still missing** and ask with minimal follow-ups.
+- **Ask and complete the checklist first**, then assemble JSON, then apply the Rich Preview Gate for any rich/quick-reply steps, then `ma_procedure_validate`, then `ma_procedure_create` (the **existing-journey exception** above skips `ma_procedure_validate`). If anything is missing, stay in Q&A: list **what is still missing** and ask with minimal follow-ups.
 - Only after the customer has confirmed the overall behavior may you add **non-semantic structure placeholders** (e.g. node `id`, canvas `position`, edge `source` / `target`), and label them as wiring-only in your explanation; **do not** use structure to skip unanswered business choices.
 - **Node / end ids MUST NOT contain `_`.** Use Console-style alphanumeric ids (e.g. `s1`, `t1`, `m1`, `e1`, or 10-char ids like `I9xZ0RZwne`). Analytics units are `${procedureId}_${stepId}`; underscored node ids break detail analytics. Button field ids such as `` `${template}_elements.0.buttons.0` `` are exempt (Studio contract). If a payload still uses `_` in node ids, validate/create remaps them server-side — prefer authoring safe ids yourself.
 - Body `orgId` and journey content still require customer confirmation even when org context is known from session.
@@ -96,7 +106,9 @@ If the customer says "dormancy" or "sleep," clarify whether they mean **OOS / of
 
 ## Pre-create checklist (customer must confirm all rows)
 
-**Do not** call `ma_procedure_validate` or `ma_procedure_create` until **every** row below is explicitly agreed with the customer:
+**Do not** call `ma_procedure_validate` or `ma_procedure_create` until **every** row below is explicitly agreed with the customer.
+
+For a journey based on `content` read from an existing journey, values already in that content count as answered once the customer approves the summary that shows them; ask only about values the customer wants to change, values a check rejects, and the new 旅程期間. That route goes to `ma_procedure_create` without `ma_procedure_validate`.
 
 | Area | Customer must provide |
 |------|------------------------|
@@ -164,8 +176,8 @@ If the customer wants a combination that is not listed (e.g. a LiveChat keyword 
 
 ## Mandatory agent workflow
 
-1. Confirm `orgId`. For catalog-backed creation: `ma_template_list` → pick available → `ma_template_get` (never clone packaged fixtures as runtime source). Blank canvas may skip discovery.
-2. Run a **gap check** against this checklist (plus any `requiredInputs` from `ma_template_get`); any gap → **questions only, no write MCP calls**.
+1. Confirm `orgId`. For a request based on an existing journey, follow `references/existing-journeys.md`; steps 2, 6 and 7 below differ for it as noted. For catalog-backed creation: `ma_template_list` → pick available → `ma_template_get` (never clone packaged fixtures as runtime source). Blank canvas may skip discovery.
+2. Run a **gap check** against this checklist (plus any `requiredInputs` from `ma_template_get`); any gap → **questions only, no write MCP calls**. Existing journey: values in `content` are not gaps once the customer approves the summary.
 3. After the customer fills gaps, assemble the JSON payload from the retrieved skeleton (or blank-canvas assembly):
    - Values only from the customer, plus wiring-only ids/positions.
    - Keep catalog-materialized root `templateType` as returned; for blank canvas, set `authoringSource: "blank-canvas"` and omit (or use `all`).
@@ -173,8 +185,8 @@ If the customer wants a combination that is not listed (e.g. a LiveChat keyword 
    - For customer-derived `startTime` / `endTime` instants, follow `skills/insightark-universal-workflow/references/timezone-policy.md` (default Asia/Taipei when timezone omitted; never invent date-only clock bounds).
 4. Show a compact final field table and get explicit customer sign-off. For schedule fields include **customer intent** and **MCP input** (and note equivalent UTC storage when helpful).
 5. For any preview-required message step (non-`text/plain` or quick replies), follow `skills/insightark-universal-workflow/references/rich-preview-gate.md` (preview + journey timing, wait for approval). Text-only steps without quick replies need confirmation only.
-6. Call `ma_procedure_validate` with `orgId` and `payload`; if `valid === false`, parse `errors` (array of `{ path, code, message, featureKey? }`) and **逐條用客戶語言說明**. See **Validate error remediation** below.
-7. After successful validate, confirm with the user, then call `ma_procedure_create` with `orgId` and `payload` (**draft only**). Cap at **three** validate-fix rounds.
+6. (Catalog and blank-canvas only; an existing journey's `content` skips `ma_procedure_validate` and goes to step 7.) Call `ma_procedure_validate` with `orgId` and `payload`; if `valid === false`, parse `errors` (array of `{ path, code, message, featureKey? }`) and **逐條用客戶語言說明**. See **Validate error remediation** below.
+7. After successful validate (existing journey: after the customer approves the summary), confirm with the user, then call `ma_procedure_create` with `orgId` and `payload` (**draft only**). Cap at **three** validate-fix rounds; on the existing-journey route, at three create-fix rounds.
 8. Publish only with explicit approval via `ma_procedure_publish`.
 9. After successful publish, **always** call `ma_procedure_get` before telling the customer the journey is live. Explain `status` (derived from enabled / pausing / editing / time window):
    - `progress` — live and accepting triggers in window
@@ -305,11 +317,13 @@ The block below illustrates **structure only** for blank-canvas journeys **witho
 
 Group related codes; fix **wiring**, not copy, unless the code is clearly about content.
 
+The same code returned by `ma_procedure_create` or `ma_procedure_update` is handled the same way. Where a fix says to re-validate, the existing-journey route calls `ma_procedure_create` (or `ma_procedure_update`) again with the corrected value instead.
+
 ### Schedule / journey bounds
 
 | Code | What to do |
 |------|------------|
-| `error/ma-studio-start-in-past` | Journey `startTime` cannot be in the past. Ask for a start instant that is **now or later** (timezone per universal policy), then re-validate. |
+| `error/ma-studio-start-in-past` | Journey `startTime` cannot be in the past. Ask for a start instant that is **now or later** (timezone per universal policy), then re-validate. For a journey created from existing `content`, do not validate: call `ma_procedure_create` again with the corrected time. |
 
 ### Shape / type
 
@@ -386,6 +400,37 @@ Topology: trigger → guide `message` → keyword `group` + `right-keyword` / `n
 Structural reference: [`references/fixtures/ma-tag-keyword-branch-skeleton.json`](references/fixtures/ma-tag-keyword-branch-skeleton.json).
 
 Keyword `group.data`: `type: "keyword"`, `source` = guide message id, `keywordType` (`keyword` \| `any`), `keywords` when type is `keyword`, `timeType` + `time` (seconds), optional `allowMulti`. Conditions: `groupId`, `source`, `type` ∈ `right-keyword` \| `n-keyword` \| `wrong-keyword`. Edges: guide message → each condition (same pattern as click-branch).
+
+### Customer attribute branch (客戶屬性)
+
+Splits customers by what is already known about them (for example a tag), without waiting for a reply. Topology: previous node → two `customer_condition` nodes (match / no match) → per-branch actions → `end`.
+
+```json
+{
+  "nodes": [
+    {
+      "id": "attr1",
+      "type": "group",
+      "className": "groupNode",
+      "position": { "x": 360, "y": 0 },
+      "data": { "source": "m1", "triggerType": "tag", "triggerCondition": [{ "type": "include", "tags": ["<REQUIRED_FROM_CUSTOMER_TAG>"] }] }
+    },
+    { "id": "yes1", "type": "customer_condition", "position": { "x": 360, "y": 40 }, "data": { "groupId": "attr1", "source": "m1", "type": "trigger" } },
+    { "id": "no1", "type": "customer_condition", "position": { "x": 360, "y": 80 }, "data": { "groupId": "attr1", "source": "m1", "type": "n-trigger" } }
+  ],
+  "edges": [
+    { "source": "m1", "target": "yes1" },
+    { "source": "m1", "target": "no1" },
+    { "source": "yes1", "target": "m2" },
+    { "source": "no1", "target": "m3" }
+  ]
+}
+```
+
+- `source` is the id of the previous node, on the group and on both conditions. `type: "trigger"` = customers that match; `type: "n-trigger"` = customers that do not.
+- The group has no `timeout` and no edge to or from it. Each `customer_condition` has one incoming edge from the previous node and exactly one outgoing edge.
+- Tag form of `triggerCondition` with `triggerType: "tag"`: `[{ type: "include", tags: [...] }]` = has any of the tags; `[{ type: "exclude", tags: [...] }]` = has none of the tags. With several entries, all of them must match.
+- Blank canvas: run `ma_procedure_validate` before create as usual. When the branch is added to an existing journey, `ma_procedure_create` or `ma_procedure_update` runs the same checks.
 
 ### Node recipes (minimal shapes)
 
