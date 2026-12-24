@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.22.1 — Existing-journey updates: refusals before credits, platform-only settings (S8N-13455)
+
+- `ma_procedure_create`, `ma_procedure_duplicate` and `ma_procedure_update` now check the content before any credit is used: `error/ma-payload-invalid` (including a start in the past, a platform that is not connected, and organization data that cannot be loaded) costs 0 credits and comes with `errorCode` next to `error`, like the other refusals. Only what is found at the moment of saving (someone else's newer change, a journey that has just started) still costs the call.
+- `ma_procedure_update` refuses, with `error/ma-procedure-setting-not-applicable` (`platform`, `fields`) and 0 credits, a `limits.message` on a journey that is not on LINE and an `fbTag` other than `NO_TAG` on a journey that is not on Facebook or Instagram. The platform after the update counts; clearing values and values the journey already holds are always accepted.
+- `insightark-ma-automation` (`references/existing-journeys.md`): before changing an open journey whose `create.allowed` is `false`, read `create.reasons` first; ask for the content corrections and send them in the same update as the requested change, or answer with V5 / V6 when the platform is not connected or the organization data cannot be loaded. New customer wording N1 / N2 for a setting that does nothing on the journey's platform.
+
+## 2.22.0 — Copy, translate and update existing 自動旅程 (S8N-13455)
+
+- `ma_procedure_get` accepts `includeContent: true` and then also returns `content` (the full journey in the `ma_procedure_create` payload shape) and `capabilities` (whether create, duplicate and update accept it, with reasons). Without it the response is unchanged.
+- New write tool `ma_procedure_duplicate`: copy a journey on the server into a new draft. Default name is the source name followed by 「 - 1」; default schedule starts in 7 days and ends in 21 days in the organization timezone.
+- New write tool `ma_procedure_update`: edit a journey in place with `nodePatches`, or `nodes` together with `edges`, and / or settings. `expectedUpdatedAt` prevents overwriting someone else's change. Published journeys change immediately; after the start only the 付費訊息上限 and the message tag can change.
+- `insightark-ma-automation`: new `references/existing-journeys.md` with the route table (read → create, or copy → update), the confirmation and conflict rules, and the customer wording for journeys that cannot be handled. A journey based on existing `content` goes to `ma_procedure_create` without `ma_procedure_validate`; catalog and blank-canvas journeys still validate first.
+- `insightark-ma-automation`: new 客戶屬性 branch recipe (`customer_condition` with a tag `triggerCondition`).
+- `write-lifecycle` lists both write tools.
+- Release ordering: the matching InsightArk MCP server change (number8-next) must be deployed first. An older server rejects `includeContent` and does not list the two new tools.
+
 ## 2.21.0 — Inbox transition history and inbox change tools (S8N-13336)
 
 - New read tool `messaging_inbox_transition_list`: 1:1 customer inbox transition history from the new `InboxTransition` record — when, from which inbox to which (未指派／已指派／完成／聊天機器人／垃圾匣), and who or what did it (`actor`: member via Console／InsightArk／Copilot, 自動旅程, 主題聊天機器人, Super Agent, 智能調度, ORRA, member removal, system). Customer mode (`customerId`, oldest first) or organization mode (`atFrom`/`atTo`, at most 92 days, filters, `distinctCustomers`, keyset `cursor`). Pre-release history appears as `source: "migrated"` once the server migration has run. LINE group conversations are not included.
