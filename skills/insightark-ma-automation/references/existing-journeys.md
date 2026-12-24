@@ -17,7 +17,7 @@ If the client shows `content` incompletely (cut off or summarized), do not send 
 | A new journey based on this one | `create.allowed` is `true` and `content.nodes` has 15 nodes or fewer | edit `content` → `ma_procedure_create` |
 | A new journey based on this one | `duplicate.allowed` is `true`, and either `content.nodes` has more than 15 nodes or `create.allowed` is `false` | `ma_procedure_duplicate` → `ma_procedure_update` with `nodePatches` |
 | An exact copy, no content change | `duplicate.allowed` is `true` | `ma_procedure_duplicate` |
-| A change to this journey itself | `update.allowed` is `true` | `ma_procedure_update` |
+| A change to this journey itself | `update.allowed` is `true` (when `update.scope` is `"all"` and `create.allowed` is `false`, first apply "Open journey with content problems" below) | `ma_procedure_update` |
 | A new journey, but the content fails the checks | `create.allowed` and `duplicate.allowed` are both `false` with `error/ma-payload-invalid`, and neither V5 nor V6 below applies | explain → after the customer gives the corrections, edit `content` → `ma_procedure_create` |
 | Any of these | any other `false` | explain with section 6; no write call |
 
@@ -44,6 +44,15 @@ If the client shows `content` incompletely (cut off or summarized), do not send 
 - Settings (`name`, `startTime`, `endTime`, `platform`, `limits`, `oos`, `fbTag`) can be sent alone or with either form. In `limits`, send only the key that changes.
 - Click-group waiting time is `data.timeout { value, unit }`; never send `time` / `timeType` for a click group.
 - A draft whose start has passed needs a new `startTime` (and usually `endTime`) in the same update.
+- `limits.message` (付費訊息上限) works only on LINE journeys, and `fbTag` (訊息標籤類型) only on Facebook and Instagram journeys. Do not send either one for another platform; judge by the platform the journey will have after the update (the `platform` in the same update, otherwise the current one). Clearing values (`limits.message: null`, `fbTag: "NO_TAG"`) are always accepted, and values the journey already holds never block an update.
+
+#### Open journey with content problems
+
+`update.allowed` is `true` for an open journey (`update.scope` is `"all"`) even when its stored content fails the create checks, because before the start every parameter can still change. `ma_procedure_update` runs the create checks on the resulting journey and saves nothing until they pass. So when `create.allowed` is `false`, read `create.reasons[].errors` **before** proposing the change, in this order:
+
+1. `error/ma-studio-context-load-failed` or `error/ma-org-resource-not-found` → V6; no write call.
+2. `error/ma-studio-platform-not-integrated` → V5; no write call.
+3. Any other error (incomplete content, or a button-branch waiting time that is not a whole number of its unit, which also makes `create.allowed` `false` while `duplicate.allowed` stays `true`) → tell the customer with V1 what must be adjusted, together with the requested change, and ask for the corrections. Put the agreed corrections (for a waiting time, the new `timeout`) in the **same** `ma_procedure_update` as the requested change. Never send the requested change alone first.
 
 ## 3. Confirm before the write
 
@@ -115,6 +124,17 @@ Every sentence starts with: 「我找到『{旅程名稱}』這條旅程了，�
 | C1. The change is still possible | 「『{旅程名稱}』在我讀取之後有更新過，為了不蓋掉別人的修改，我這次沒有儲存。我已經重新讀取最新內容，差異是：{差異}。請確認是否要在最新內容上套用這次修改。」 |
 | C2. The new state or content no longer allows it | 「『{旅程名稱}』在我讀取之後有更新過，為了不蓋掉別人的修改，我這次沒有儲存。」 followed by the sentence of the situation that now applies |
 
+### Setting not used on this platform — `error/ma-procedure-setting-not-applicable`
+
+Nothing was saved. `platform` is the journey's platform after the update and `fields` lists the settings that do nothing there.
+
+| Case | Wording |
+|---|---|
+| N1. The platform has `{可調整設定}` | 「『{旅程名稱}』的發送平台是{發送平台}，{不適用說明}，所以我這次沒有儲存。{發送平台}的旅程可以設定的是{可調整設定}。要不要只儲存其他修改？」 |
+| N2. WhatsApp or LiveChat | 「『{旅程名稱}』的發送平台是{發送平台}，{不適用說明}，所以我這次沒有儲存。要不要只儲存其他修改？」 |
+
+When the customer agrees, send the same update without those settings (with the same `expectedUpdatedAt`). When nothing else was requested, drop the last question.
+
 ### Content check failed — `error/ma-payload-invalid`
 
 | Case | Wording |
@@ -143,6 +163,8 @@ Apply steps 1 and 2 before S3 and E2 as well: when a copy or create is refused f
 |---|---|
 | `{狀態}` | `editing` 編輯中, `scheduled` 已排程, `progress` 進行中, `pausing` 暫停觸發中, `done` 已結束, `terminated` 已終止 |
 | `{可調整設定}` | LINE → 付費訊息上限; Facebook → Facebook 訊息標籤類型; Instagram → Instagram 訊息標籤類型; WhatsApp and LiveChat → none |
+| `{發送平台}` | `line` LINE, `facebook` Facebook, `instagram` Instagram, `whatsapp` WhatsApp, `livechat` LiveChat |
+| `{不適用說明}` | `limits.message` → 付費訊息上限只在 LINE 的旅程有作用; `fbTag` → 訊息標籤類型只在 Facebook 和 Instagram 的旅程有作用; both → the two joined with 「，」 |
 | `{觸發方式}` | `shopline`, `shopify`, `cyberbiz` → 電商事件（SHOPLINE／Shopify／Cyberbiz）; starts with `GA_` → GA 事件; `api` → Super 8 API; `bot` → 機器人; `superlink` → Super Link; `ma` → 其他自動旅程 |
 | `{位置}`, `{位置與需要調整的內容}` | What the step shows in Console, for example its message text or 「按鈕分支的等待時間」 |
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.22.1 — Existing-journey updates: refusals before credits, platform-only settings (S8N-13455)
+
+- `ma_procedure_create`, `ma_procedure_duplicate` and `ma_procedure_update` now check the content before any credit is used: `error/ma-payload-invalid` (including a start in the past, a platform that is not connected, and organization data that cannot be loaded) costs 0 credits and comes with `errorCode` next to `error`, like the other refusals. Only what is found at the moment of saving (someone else's newer change, a journey that has just started) still costs the call.
+- `ma_procedure_update` refuses, with `error/ma-procedure-setting-not-applicable` (`platform`, `fields`) and 0 credits, a `limits.message` on a journey that is not on LINE and an `fbTag` other than `NO_TAG` on a journey that is not on Facebook or Instagram. The platform after the update counts; clearing values and values the journey already holds are always accepted.
+- `insightark-ma-automation` (`references/existing-journeys.md`): before changing an open journey whose `create.allowed` is `false`, read `create.reasons` first; ask for the content corrections and send them in the same update as the requested change, or answer with V5 / V6 when the platform is not connected or the organization data cannot be loaded. New customer wording N1 / N2 for a setting that does nothing on the journey's platform.
+
 ## 2.22.0 — Copy, translate and update existing 自動旅程 (S8N-13455)
 
 - `ma_procedure_get` accepts `includeContent: true` and then also returns `content` (the full journey in the `ma_procedure_create` payload shape) and `capabilities` (whether create, duplicate and update accept it, with reasons). Without it the response is unchanged.
