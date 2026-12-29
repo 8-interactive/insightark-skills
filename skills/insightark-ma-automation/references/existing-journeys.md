@@ -26,7 +26,7 @@ If the client shows `content` incompletely (cut off or summarized), do not send 
 ### Read → create
 
 - Exactly two tool calls after the journey is found: read, then create. Do not call `ma_procedure_validate`: `capabilities.create` already checked the source, and `ma_procedure_create` runs the same checks and stores nothing when they fail. Do not call `ma_template_list` either.
-- Send `content` as `payload` with the approved changes and the new `startTime` / `endTime`. Keep `templateType`, `fbTag`, node ids, `messages[].template` and button ids.
+- Send `content` as `payload` with the approved changes and the new `startTime` / `endTime`. Keep `templateType`, node ids, `messages[].template` and button ids.
 - Keep click-group `timeout` and keyword-group `time` / `timeType` as read. Do not ask for a waiting time the content already has.
 - When create returns `error/ma-payload-invalid`, correct the reported content with the customer and call create again, at most three rounds. For `error/ma-studio-start-in-past`, ask for a start that is now or later and call `ma_procedure_create` again with it.
 
@@ -41,10 +41,10 @@ If the client shows `content` incompletely (cut off or summarized), do not send 
 - `expectedUpdatedAt` is the `updatedAt` last returned for this journey.
 - `nodePatches`: text changes and translation. Each item is `{ id, data }`; every key in `data` replaces that whole key, so send the complete `messages` array of the node with only the text changed.
 - `nodes` together with `edges`: adding or removing nodes or branches. Send the complete graph and keep the ids of existing nodes.
-- Settings (`name`, `startTime`, `endTime`, `platform`, `limits`, `oos`, `fbTag`) can be sent alone or with either form. In `limits`, send only the key that changes.
+- Settings (`name`, `startTime`, `endTime`, `platform`, `limits`, `oos`) can be sent alone or with either form. In `limits`, send only the key that changes.
 - Click-group waiting time is `data.timeout { value, unit }`; never send `time` / `timeType` for a click group.
 - A draft whose start has passed needs a new `startTime` (and usually `endTime`) in the same update.
-- `limits.message` (付費訊息上限) works only on LINE journeys, and `fbTag` (訊息標籤類型) only on Facebook and Instagram journeys. Do not send either one for another platform; judge by the platform the journey will have after the update (the `platform` in the same update, otherwise the current one). Clearing values (`limits.message: null`, `fbTag: "NO_TAG"`) are always accepted, and values the journey already holds never block an update.
+- `limits.message` (付費訊息上限) works only on LINE journeys. Do not send it for another platform; judge by the platform the journey will have after the update (the `platform` in the same update, otherwise the current one). Never send an `fbTag` other than `NO_TAG`: message tags are retired on every platform, and Facebook and Instagram journeys only reach customers who messaged within the last 24 hours. Clearing values (`limits.message: null`, `fbTag: "NO_TAG"`) are always accepted, and values the journey already holds never block an update.
 
 #### Open journey with content problems
 
@@ -60,7 +60,7 @@ Before `ma_procedure_create`, `ma_procedure_duplicate` or `ma_procedure_update`,
 
 - the journey name, and what changes: text before and after, added or removed branches, settings
 - the resulting 旅程期間
-- for a new journey: the limits, off-hours window and tag taken over from the source (`null` limits are 不限)
+- for a new journey: the limits and off-hours window taken over from the source (`null` limits are 不限)
 - for a copy without a given name or dates: the default name and dates above
 
 Values already in `content` count as the customer's decisions once the customer approves this summary. Ask only about values the customer wants to change, values a check rejects, and the new 旅程期間.
@@ -131,7 +131,7 @@ Nothing was saved. `platform` is the journey's platform after the update and `fi
 | Case | Wording |
 |---|---|
 | N1. The platform has `{可調整設定}` | 「『{旅程名稱}』的發送平台是{發送平台}，{不適用說明}，所以我這次沒有儲存。{發送平台}的旅程可以設定的是{可調整設定}。要不要只儲存其他修改？」 |
-| N2. WhatsApp or LiveChat | 「『{旅程名稱}』的發送平台是{發送平台}，{不適用說明}，所以我這次沒有儲存。要不要只儲存其他修改？」 |
+| N2. The platform has no `{可調整設定}` | 「『{旅程名稱}』的發送平台是{發送平台}，{不適用說明}，所以我這次沒有儲存。要不要只儲存其他修改？」 |
 
 When the customer agrees, send the same update without those settings (with the same `expectedUpdatedAt`). When nothing else was requested, drop the last question.
 
@@ -162,9 +162,9 @@ Apply steps 1 and 2 before S3 and E2 as well: when a copy or create is refused f
 | Placeholder | Value |
 |---|---|
 | `{狀態}` | `editing` 編輯中, `scheduled` 已排程, `progress` 進行中, `pausing` 暫停觸發中, `done` 已結束, `terminated` 已終止 |
-| `{可調整設定}` | LINE → 付費訊息上限; Facebook → Facebook 訊息標籤類型; Instagram → Instagram 訊息標籤類型; WhatsApp and LiveChat → none |
+| `{可調整設定}` | LINE → 付費訊息上限; Facebook, Instagram, WhatsApp and LiveChat → none |
 | `{發送平台}` | `line` LINE, `facebook` Facebook, `instagram` Instagram, `whatsapp` WhatsApp, `livechat` LiveChat |
-| `{不適用說明}` | `limits.message` → 付費訊息上限只在 LINE 的旅程有作用; `fbTag` → 訊息標籤類型只在 Facebook 和 Instagram 的旅程有作用; both → the two joined with 「，」 |
+| `{不適用說明}` | `limits.message` → 付費訊息上限只在 LINE 的旅程有作用; `fbTag` → 訊息標籤已經停用; both → the two joined with 「，」 |
 | `{觸發方式}` | `shopline`, `shopify`, `cyberbiz` → 電商事件（SHOPLINE／Shopify／Cyberbiz）; starts with `GA_` → GA 事件; `api` → Super 8 API; `bot` → 機器人; `superlink` → Super Link; `ma` → 其他自動旅程 |
 | `{位置}`, `{位置與需要調整的內容}` | What the step shows in Console, for example its message text or 「按鈕分支的等待時間」 |
 

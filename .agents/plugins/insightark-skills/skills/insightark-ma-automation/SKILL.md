@@ -22,7 +22,7 @@ This skill uses the InsightArk MCP server. Authentication is managed by your hos
 - `ma_procedure_validate` — validate a journey definition without persisting (requires `orgId`, `payload`)
 - `ma_procedure_create` — create a **draft** procedure (requires `orgId`, `payload`); does **not** publish
 - `ma_procedure_duplicate` — copy an existing procedure on the server into a new **draft** (requires `orgId`, `procedureId`; optional `name`, `startTime`, `endTime`)
-- `ma_procedure_update` — update an existing procedure (requires `orgId`, `procedureId`, `expectedUpdatedAt`, and at least one change). A published procedure changes **immediately**; after the start only `limits.message` and `fbTag` can change
+- `ma_procedure_update` — update an existing procedure (requires `orgId`, `procedureId`, `expectedUpdatedAt`, and at least one change). A published procedure changes **immediately**; after the start only `limits.message` can change
 - `ma_procedure_publish` — **publish** a draft (leaves editing; requires `orgId`, `procedureId`). May become `progress`, `scheduled`, or `pausing`. Does **not** wait for `startTime`.
 - `ma_procedure_pause` — pause or resume a procedure (requires `orgId`, `procedureId`; optional `action`: `pause` | `resume`)
 - `ma_procedure_trigger` — manually trigger a procedure for a customer (requires `orgId`, `procedureId`, `customerId`)
@@ -43,7 +43,7 @@ Status after create/publish is **derived** from `enabled`, `pausing`, `editing`,
 
 When the customer refers to a journey that already exists, follow [`references/existing-journeys.md`](references/existing-journeys.md): read it with `ma_procedure_get` and `includeContent: true`, act on `capabilities`, confirm, then create, copy or update. That file also holds the customer wording for journeys that cannot be handled.
 
-**Existing-journey exception:** a payload based on `content` read from an existing journey is neither catalog-backed nor blank-canvas. Skip template discovery and do **not** call `ma_procedure_validate` before `ma_procedure_create`; create runs the same checks and stores nothing when they fail. Approval before create and again before publish still applies. Such `content` is a Studio export: edit it instead of starting from a fixture, and keep its `templateType`, `fbTag`, node ids, `messages[].template` and button ids.
+**Existing-journey exception:** a payload based on `content` read from an existing journey is neither catalog-backed nor blank-canvas. Skip template discovery and do **not** call `ma_procedure_validate` before `ma_procedure_create`; create runs the same checks and stores nothing when they fail. Approval before create and again before publish still applies. Such `content` is a Studio export: edit it instead of starting from a fixture, and keep its `templateType`, node ids, `messages[].template` and button ids.
 
 ### Catalog source of truth
 
@@ -78,7 +78,7 @@ Customers usually refer to **`name`**, not **`procedureId`**. For query status /
 
 ## Hard rules: no presetting business fields
 
-- **Before the customer states each item explicitly**, do not fill, guess, or substitute "usual defaults" for any **business- or behavior-related** field (e.g. do not silent-pick invented schedule bounds, `limits`, platform, trigger rules, message copy, `fbTag`, `oos`).
+- **Before the customer states each item explicitly**, do not fill, guess, or substitute "usual defaults" for any **business- or behavior-related** field (e.g. do not silent-pick invented schedule bounds, `limits`, platform, trigger rules, message copy, `oos`).
 - **Procedure root `templateType`:** wiring only. Catalog-backed journeys keep the concrete value from `ma_template_get` (materialized from catalog `defaultRootTemplateType`) and SHOULD send `authoringSource: "catalog"` (or omit the marker while keeping the concrete type). Blank-canvas journeys MUST set `authoringSource: "blank-canvas"` when omitting root `templateType` (server applies `all`). **Do not** ask the customer to choose this field in normal flows; disclose it only if they request API/schema detail. Separate from **message node** `messages[].templateType` (e.g. `card`, `imagemap`).
 - **Ask and complete the checklist first**, then assemble JSON, then apply the Rich Preview Gate for any rich/quick-reply steps, then `ma_procedure_validate`, then `ma_procedure_create` (the **existing-journey exception** above skips `ma_procedure_validate`). If anything is missing, stay in Q&A: list **what is still missing** and ask with minimal follow-ups.
 - Only after the customer has confirmed the overall behavior may you add **non-semantic structure placeholders** (e.g. node `id`, canvas `position`, edge `source` / `target`), and label them as wiring-only in your explanation; **do not** use structure to skip unanswered business choices.
@@ -86,9 +86,9 @@ Customers usually refer to **`name`**, not **`procedureId`**. For query status /
 - Body `orgId` and journey content still require customer confirmation even when org context is known from session.
 - Before calling `validate` or `create`, show the final payload in a compact field table and get explicit customer approval for every business field.
 
-### Note: `fbTag` server default
+### Note: Facebook / Instagram 24-hour window
 
-If `fbTag` is omitted, the API layer may still apply a default of `NO_TAG`. You must still confirm the **intended** tagging policy in conversation; do not skip the question because the field is optional in the schema.
+Facebook and Instagram journeys can only message customers who messaged within the last 24 hours. Message tags no longer extend this, so do not ask the customer about a tag and do not send `fbTag`; a real tag is rejected. When a step waits, or the trigger is not a customer message (a tag, a birthday, a custom date), say that customers outside the window will not receive that message.
 
 ### Note: "dormancy / sleep" wording
 
@@ -117,7 +117,7 @@ For a journey based on `content` read from an existing journey, values already i
 | Platform (發送平台) | `platform` — **必填**，只能是全小寫的 `line`、`facebook`、`instagram`、`whatsapp`、`livechat` 其中之一（`all`、`messenger`、`LINE` 都會被拒）；由客戶指定。LiveChat 旅程只支援生日與自訂日期欄位兩種觸發。 |
 | Schedule (旅程期間) | `startTime`, `endTime` — **必填**；ISO 8601 **含時區**。`startTime` must be **now or later** (do not use a past clock such as “today 00:00” if that instant has already passed). 客戶時間語言成為旅程邊界 instant 時，依 `skills/insightark-universal-workflow/references/timezone-policy.md`：未指定時區 → Asia/Taipei（`+08:00`）；客戶有指定時區／`Z`／offset → 照客戶。**日期-only**（如「7/1～7/31」）不得自動補起訖時分 — 必須先問並確認邊界（例如台北時間 `07/01 00:00:00+08:00` 至 `07/31 23:59:59+08:00`）後才能 validate/create。不得用「預設區間」臆測客戶未給的日期或時分。確認表須含 **客戶意圖** 與 **MCP 輸入**（並可註明系統可能保存的等價 UTC）。 |
 | Quotas (訊息則數 / 旅程次數) | 兩項都須由客戶明確選擇，且「不限」是合法答案：先用客戶聽得懂的話說明各自控制什麼（訊息則數＝整個旅程可發的付費訊息總量，只適用 LINE；旅程次數＝同一位顧客可進入旅程幾次），再請客戶在「設定上限」與「不限」之間選擇。設定上限時送 1 以上的整數（旅程次數也可選每天一次 `onceByDay`）；選「不限」時送 `null`，確認表寫「不限」。`limits.message` 與 `limits.per_customer` 兩項都必須送出，不可省略欄位；不要用 `0` 或大數字代表不限。客戶已明講不限就直接採用，不要再追問數字。客戶只說「不限」而沒有指明是哪一項時，兩項分開確認。非 LINE 旅程的 limits.message 一律送 `null`，不要詢問付費訊息上限，但仍須請客戶決定旅程次數（`per_customer`）。 |
-| Messenger tag | For Meta channels, confirm `fbTag`; **do not** assume `NO_TAG` without asking. |
+| Facebook / Instagram 24 小時規則 | 只適用 `facebook`／`instagram`：確認客戶知道每則訊息只會送給 24 小時內傳過訊息的人，尤其是有等待步驟，或由標籤、生日、自訂日期觸發的旅程。不要詢問標籤，也不要送 `fbTag`。 |
 | Off-hours / OOS (休眠) | **預設關閉**：除非客戶明確要開啟，否則送出完整關閉視窗 `oos: { "enabled": false, "hour": 22, "minute": 0, "duration": 43200 }`（或 `oos: null` 由 server 補同一組預設）。**若 `enabled: true`**，必須與客戶確認並填寫 `hour`（整數 0–23）、`minute`（整數 0–59）、`duration`（秒）。**四個欄位一律同時存在**——`enabled: false` 時也不得省略 `hour`/`minute`/`duration`，殘缺物件會被 validate 擋下且會讓旅程在 console 開不起來。 |
 | Trigger | 客戶描述的是「什麼情況下旅程要開始」（例如加入好友、被貼標籤、說出關鍵字）。觸發類型必須來自客戶明確選擇，或所選範本已帶的類型，不得自創、不得用相近但沒有出現在 `ma_procedure_validate` 說明裡的值。客戶要的情境目前沒有對應類型時，直接說明目前還不支援，並提出可行的替代方案，不要硬湊 payload。這與 `ma_procedure_trigger` 無關：後者只是對進行中的旅程補觸發一位顧客，不需要特別的觸發節點。完整規則（類型內容、tag／keyword 的條件）照所選類型確認。觸發類型與平台必須是支援的組合（見下方 **Trigger × platform**）；生日與自訂日期欄位另見 **Date triggers**。 |
 | Content and steps | Copy or template shape per message node; multi-step journeys need step-by-step customer confirmation. **Fixed clock schedules** (e.g. daily HH:MM): confirmation MUST disclose the **next fire** relative to now (if today’s slot already passed → next calendar occurrence, usually tomorrow). Prefer relative short windows when the goal is near-term verification. |
@@ -257,7 +257,6 @@ The block below illustrates **structure only** for blank-canvas journeys **witho
   "startTime": "<REQUIRED_FROM_CUSTOMER_ISO8601_WITH_TIMEZONE>",
   "endTime": "<REQUIRED_FROM_CUSTOMER_ISO8601_WITH_TIMEZONE>",
   "limits": { "message": "<REQUIRED_FROM_CUSTOMER_POSITIVE_INT_OR_NULL>", "per_customer": "<REQUIRED_FROM_CUSTOMER_POSITIVE_INT_ONCEBYDAY_OR_NULL>" },
-  "fbTag": "<REQUIRED_FROM_CUSTOMER_OR_EXPLICIT_NULL_POLICY>",
   "oos": {
     "enabled": "<REQUIRED_FROM_CUSTOMER_BOOLEAN>",
     "hour": "<REQUIRED_FROM_CUSTOMER_OOS_HOUR>",
@@ -462,7 +461,6 @@ Wire with normal `edges` (`source`/`target`). Validate before create.
 | `platform` | Channel confirmed by the customer. |
 | `startTime` / `endTime` | Schedule bounds from the customer; encode customer-derived instants per timezone-policy (default Asia/Taipei when timezone omitted). Confirm **customer intent** + **MCP input** before validate/create. |
 | `limits` | Total / per-customer caps. Value meaning and the "unlimited" encoding are defined by the tool schema; follow it and never improvise. |
-| `fbTag` | Meta-related tag policy (customer-confirmed). |
 | `oos` | Off-hours / OOS settings confirmed by the customer. Full window only — `enabled` + `hour` + `minute` + `duration` together (or `null`); never a partial object. |
 | `nodes` / `edges` | Graph shape; business content from the customer; ids/positions may be wiring-only. |
 

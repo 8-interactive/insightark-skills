@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.23.0 — Facebook / Instagram message tags removed
+
+- Meta retired the update message tags, so Facebook and Instagram messages can only reach customers who messaged within the last 24 hours. `broadcast_create` and `broadcast_audience_preview` no longer have a `messageTag` parameter; passing one at the top level or inside a message is rejected before any credit is used. Audience previews already leave out customers outside the window, except for customer groups saved as a fixed list or built from an earlier broadcast's results, which count every member. In addition, `messaging_customer_send_message` returns `error/messaging-window-closed` or `error/customer-unreachable` instead of accepting a tag.
+- `ma_procedure_validate` / `ma_procedure_create`: `fbTag` is no longer required for Facebook / Instagram journeys and should be omitted. `NO_TAG` is still accepted; any real tag is rejected with `error/ma-payload-invalid-fb-tag`. Existing journeys that store a tag keep running, and the tag has no effect.
+- `ma_procedure_update` refuses an `fbTag` other than `NO_TAG` on every platform with `error/ma-procedure-setting-not-applicable` and 0 credits, so after the start only 付費訊息上限 on a LINE journey can still change. `content.fbTag` from `ma_procedure_get` is always `NO_TAG`, and `ma_procedure_duplicate` drops a stored tag.
+- `insightark-broadcast-manager` and `insightark-ma-automation` explain the 24-hour window instead of asking the customer to pick a tag.
+- Release ordering: the matching InsightArk MCP server change should be deployed first. Against an older server, a Facebook / Instagram journey without `fbTag` is rejected with `error/ma-payload-missing-fb-tag`.
+
 ## 2.22.1 — Existing-journey updates: refusals before credits, platform-only settings (S8N-13455)
 
 - `ma_procedure_create`, `ma_procedure_duplicate` and `ma_procedure_update` now check the content before any credit is used: `error/ma-payload-invalid` (including a start in the past, a platform that is not connected, and organization data that cannot be loaded) costs 0 credits and comes with `errorCode` next to `error`, like the other refusals. Only what is found at the moment of saving (someone else's newer change, a journey that has just started) still costs the call.
